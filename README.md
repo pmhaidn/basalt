@@ -110,3 +110,22 @@ Thank you to everyone who has [contributed](https://github.com/jesdga95/basalt/g
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+## Fork Notes & Qwen4-35B-A3B Benchmarks
+
+This fork includes two targeted fixes on top of upstream Basalt for converting and serving **Qwen4-35B-A3B-Uncensored-NVFP4**:
+
+1. **`tools/convert/model_sections.py`:** Accept `F32` (in addition to `BF16`) for `ngram_embedding.weight_scale` in community NVFP4/FP8 checkpoints.
+2. **`src/models/qwen4exp/serve/qfn_slots.cpp`:** Return lent prompt expert-cache slots (`pf_parts.lent`) before `read_windows()` enters a decode window, preventing `elastic KV: a prompt's loan is still out` when using `--kv nvfp4` / `q4_0` with Elastic KV and `--short-read`.
+
+### Qwen4-35B-A3B-Uncensored-NVFP4 Serve Benchmarks
+
+- **Hardware:** NVIDIA GeForce RTX 5060 Ti (16 GiB VRAM, `sm_120`, PCIe 13.4 GB/s) + Intel Core i5-12400F (AVX2) + 80 GiB RAM (Windows x64, CUDA 13.4)
+- **Settings:** `--kv int8 --max-context 524288 --max-running 1 --vision dynamic --expert-cache auto --vram-reserve-mib 700 --expert-profile qwen4exp-40x256.prof`
+- **Placement:** `10.5 GiB` (62%) experts in VRAM, `6.4 GiB` (38%) in page-locked RAM, `0%` SSD spill; Elastic KV ceiling fits full `524,288` context on 16 GiB VRAM.
+
+| Workload | Prompt Tokens | Prefill Speed | Decode Speed | MTP Draft Accept | GPU Expert Hit Rate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Short prompt | 478 | 274.5 tok/s (1.74 s) | **90.3 tok/s** (367 tok) | 203 / 323 (62.8%) | 98.4% |
+| Long prompt (cold) | 11,772 | 437.6 tok/s (26.9 s) | **78.7 tok/s** (940 tok) | 443 / 724 (61.2%) | 98.5% |
+| Long prompt (warm) | 12,804 | **4,208.1 tok/s** (3.04 s) | **92.8 tok/s** (186 tok) | 114 / 168 (67.9%) | 97.2% |
