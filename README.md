@@ -113,15 +113,16 @@ MIT, see [LICENSE](LICENSE).
 
 ## Fork Notes & Qwen4-35B-A3B Benchmarks
 
-This fork includes two targeted fixes on top of upstream Basalt for converting and serving **Qwen4-35B-A3B-Uncensored-NVFP4**:
+This fork includes three targeted fixes on top of upstream Basalt for converting and serving **Qwen4-35B-A3B-Uncensored-NVFP4** ([Hugging Face Pack](https://huggingface.co/haipm1998/Qwen4-35B-A3B-Uncensored-Basalt)):
 
 1. **`tools/convert/model_sections.py`:** Accept `F32` (in addition to `BF16`) for `ngram_embedding.weight_scale` in community NVFP4/FP8 checkpoints.
 2. **`src/models/qwen4exp/serve/qfn_slots.cpp`:** Return lent prompt expert-cache slots (`pf_parts.lent`) before `read_windows()` enters a decode window, preventing `elastic KV: a prompt's loan is still out` when using `--kv nvfp4` / `q4_0` with Elastic KV and `--short-read`.
+3. **`src/models/qwen4exp/serve/kv.cpp`:** Retry shrinking the Elastic KV expert-cache tail when Windows WDDM `gpu_mem_info` lags behind unmapped memory instead of immediately refusing with `KV pool had no room`.
 
 ### Qwen4-35B-A3B-Uncensored-NVFP4 Serve Benchmarks
 
 - **Hardware:** NVIDIA GeForce RTX 5060 Ti (16 GiB VRAM, `sm_120`, PCIe 13.4 GB/s) + Intel Core i5-12400F (AVX2) + 80 GiB RAM (Windows x64, CUDA 13.4)
-- **Settings:** `--kv int8 --max-context 524288 --max-running 1 --vision dynamic --expert-cache auto --vram-reserve-mib 700 --expert-profile qwen4exp-40x256.prof`
+- **Settings:** `--kv int8 --max-context 262144 --max-running 1 --vision dynamic --expert-cache auto --vram-reserve-mib 700 --reasoning-budget-tokens 24576 --presence-penalty 0.3 --expert-profile qwen4exp-40x256.prof` (also tested at `--max-context 524288` with Elastic KV fitting the full 512K ceiling)
 - **Placement:** `10.5 GiB` (62%) experts in VRAM, `6.4 GiB` (38%) in page-locked RAM, `0%` SSD spill; Elastic KV ceiling fits full `524,288` context on 16 GiB VRAM.
 
 | Workload | Prompt Tokens | Prefill Speed | Decode Speed | MTP Draft Accept | GPU Expert Hit Rate |
