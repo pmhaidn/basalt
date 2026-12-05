@@ -113,20 +113,19 @@ MIT, see [LICENSE](LICENSE).
 
 ## Fork Notes & Qwen4-35B-A3B Benchmarks
 
-This fork includes three targeted fixes on top of upstream Basalt for converting and serving **Qwen4-35B-A3B-Uncensored-NVFP4** ([Hugging Face Pack](https://huggingface.co/haipm1998/Qwen4-35B-A3B-Uncensored-Basalt)):
+This fork is synced with upstream Basalt (`bd262913`, including **DFlash 2** block drafting for `qwen4exp`) and adds a Windows WDDM Elastic KV fix for serving **Qwen4-35B-A3B-Uncensored-NVFP4** ([Hugging Face Pack](https://huggingface.co/haipm1998/Qwen4-35B-A3B-Uncensored-Basalt), with `dflash2` + `mtp/draft_vocab` attached):
 
-1. **`tools/convert/model_sections.py`:** Accept `F32` (in addition to `BF16`) for `ngram_embedding.weight_scale` in community NVFP4/FP8 checkpoints.
-2. **`src/models/qwen4exp/serve/qfn_slots.cpp`:** Return lent prompt expert-cache slots (`pf_parts.lent`) before `read_windows()` enters a decode window, preventing `elastic KV: a prompt's loan is still out` when using `--kv nvfp4` / `q4_0` with Elastic KV and `--short-read`.
-3. **`src/models/qwen4exp/serve/kv.cpp`:** Retry shrinking the Elastic KV expert-cache tail when Windows WDDM `gpu_mem_info` lags behind unmapped memory instead of immediately refusing with `KV pool had no room`.
+- **`src/models/qwen4exp/serve/kv.cpp`:** Retry shrinking the Elastic KV expert-cache tail when Windows WDDM `gpu_mem_info` lags behind unmapped memory instead of immediately refusing with `KV pool had no room`.
 
 ### Qwen4-35B-A3B-Uncensored-NVFP4 Serve Benchmarks
 
-- **Hardware:** NVIDIA GeForce RTX 5060 Ti (16 GiB VRAM, `sm_120`, PCIe 13.4 GB/s) + Intel Core i5-12400F (AVX2) + 80 GiB RAM (Windows x64, CUDA 13.4)
-- **Settings:** `--kv int8 --max-context 262144 --max-running 1 --vision dynamic --expert-cache auto --vram-reserve-mib 700 --reasoning-budget-tokens 24576 --presence-penalty 0.3 --expert-profile qwen4exp-40x256.prof` (also tested at `--max-context 524288` with Elastic KV fitting the full 512K ceiling)
-- **Placement:** `10.5 GiB` (62%) experts in VRAM, `6.4 GiB` (38%) in page-locked RAM, `0%` SSD spill; Elastic KV ceiling fits full `524,288` context on 16 GiB VRAM.
+- **Hardware:** NVIDIA GeForce RTX 5060 Ti (16 GiB VRAM, `sm_120`, PCIe 13.5 GB/s) + Intel Core i5-12400F (AVX2) + 80 GiB DDR4-3200 RAM (Windows x64, CUDA 13.4)
+- **Settings:** `--kv int8 --max-context 262144 --max-running 1 --vision dynamic --expert-cache auto --vram-reserve-mib 700 --reasoning-budget-tokens 24576 --presence-penalty 0.3 --expert-profile qwen4exp-40x256.prof`
+- **Drafter:** `RadixArk/Qwen4-35B-A3B-Dflash2` (default on single GPU) + `mtp/draft_vocab` fallback.
 
-| Workload | Prompt Tokens | Prefill Speed | Decode Speed | MTP Draft Accept | GPU Expert Hit Rate |
+| Workload | Prompt Tokens | Prefill Speed | Decode Speed (DFlash 2) | Draft Accept | GPU Expert Hit Rate |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Short prompt | 478 | 274.5 tok/s (1.74 s) | **90.3 tok/s** (367 tok) | 203 / 323 (62.8%) | 98.4% |
-| Long prompt (cold) | 11,772 | 437.6 tok/s (26.9 s) | **78.7 tok/s** (940 tok) | 443 / 724 (61.2%) | 98.5% |
-| Long prompt (warm) | 12,804 | **4,208.1 tok/s** (3.04 s) | **92.8 tok/s** (186 tok) | 114 / 168 (67.9%) | 97.2% |
+| Code / conversation (short) | 67 | 102.8 tok/s (cold USB) | **141.0 tok/s** (256 tok) | 93% (4.2 tok/win) | 94.2% |
+| Structured JSON (short) | 76 | 215.2 tok/s | **159.4 tok/s** (256 tok) | 95% (4.4 tok/win) | 94.6% |
+| Long generation (13.7K prompt) | 13,682 | 2,405 tok/s (5.7 s) | **140.1 tok/s** (41,116 tok) | 82% (2.5 tok/win) | 97.3% |
+| Code / structured (~190K–206K ctx) | 206,389 | 3,046 tok/s (5.2 s, 190K cached) | **260.9 – 277.2 tok/s** | 96–98% (6.9–7.4 tok/win) | 91.2–91.6% |
