@@ -125,7 +125,8 @@ This fork is synced with upstream Basalt (`bd262913`, including **DFlash 2** blo
 
 | Workload | Prompt Tokens | Prefill Speed | Decode Speed (DFlash 2) | Draft Accept | GPU Expert Hit Rate |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Code / conversation (short) | 67 | 102.8 tok/s (cold USB) | **141.0 tok/s** (256 tok) | 93% (4.2 tok/win) | 94.2% |
-| Structured JSON (short) | 76 | 215.2 tok/s | **159.4 tok/s** (256 tok) | 95% (4.4 tok/win) | 94.6% |
-| Long generation (13.7K prompt) | 13,682 | 2,405 tok/s (5.7 s) | **140.1 tok/s** (41,116 tok) | 82% (2.5 tok/win) | 97.3% |
-| Code / structured (~190K–206K ctx) | 206,389 | 3,046 tok/s (5.2 s, 190K cached) | **260.9 – 277.2 tok/s** | 96–98% (6.9–7.4 tok/win) | 91.2–91.6% |
+| Conversation (`data/bench/conv.ids`) | 78 | 319.3 tok/s | **171.5 tok/s** (512 tok) | 69% (`dl=2.4`) | 97.8% |
+| Structured (`data/bench/struct.ids`) | 138 | 438.8 tok/s | **285.3 tok/s** (512 tok) | 100% (`dl=5.4`) | 95.4% |
+| Prose (`data/bench/prose.ids`) | 59 | 334.7 tok/s | **177.6 tok/s** (512 tok) | 70% (`dl=2.5`) | 98.2% |
+| Long generation (13.7K prompt) | 13,682 | 2,405 tok/s (5.7 s) | **140.1 tok/s** (41,116 tok) | 82% (`dl=2.5`) | 97.3% |
+| Code / structured (~206K ctx) | 206,389 | 3,046 tok/s (5.2 s, 190K cached) | **277.2 tok/s** (9,800 tok) | 98% (`dl=7.4`) | 91.6% |
